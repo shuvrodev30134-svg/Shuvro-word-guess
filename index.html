@@ -512,9 +512,15 @@
       });
     }
 
-    async function createRoom() {
-      if (!currentUid) return;
+         async function createRoom() {
+      const infoEl = document.getElementById("roomInfo");
+      if (!currentUid) {
+        infoEl.textContent = "Auth not ready yet. Check Anonymous Auth in Firebase.";
+        return;
+      }
       const code = makeCode();
+      infoEl.textContent = `Creating room ${code}...`;
+
       const initial = {
         createdAt: serverTimestamp(),
         players: { 1: currentUid, 2: null },
@@ -530,33 +536,53 @@
         manualSlots: { 1: [], 2: [] },
         logs: [`Room <strong>${code}</strong> created by Player 1.`]
       };
-      await setDoc(roomRef(code), initial);
-      subscribeToRoom(code);
+
+      try {
+        await setDoc(roomRef(code), initial);
+        subscribeToRoom(code);
+      } catch (err) {
+        console.error("Create room failed:", err);
+        infoEl.textContent = `Error: ${err.code || err.message}`;
+        alert(`Room create failed: ${err.message}`);
+      }
     }
 
     async function joinRoom() {
-      if (!currentUid) return;
+      const infoEl = document.getElementById("roomInfo");
+      if (!currentUid) {
+        infoEl.textContent = "Auth not ready yet.";
+        return;
+      }
       const code = cleanWord(document.getElementById("roomCodeInput").value);
       if (!code) return;
       const ref = roomRef(code);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) {
-        alert("Room not found.");
-        return;
-      }
-      const data = snap.data();
-      const p1 = data.players?.[1];
-      const p2 = data.players?.[2];
-      if (p1 !== currentUid && p2 !== currentUid) {
-        if (!p2) {
-          const logs = [...(data.logs || []), "Player 2 joined the room."];
-          await updateDoc(ref, { "players.2": currentUid, logs });
-        } else {
-          alert("Room already has 2 players.");
+      try {
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          alert("Room not found.");
+          return;
         }
+        const data = snap.data();
+        const p1 = data.players?.[1];
+        const p2 = data.players?.[2];
+        if (p1 !== currentUid && p2 !== currentUid) {
+          if (!p2) {
+            const logs = [...(data.logs || []), "Player 2 joined the room."];
+            await updateDoc(ref, { "players.2": currentUid, logs });
+          } else {
+            alert("Room already has 2 players.");
+          }
+        }
+        subscribeToRoom(code);
+      } catch (err) {
+        console.error("Join room failed:", err);
+        infoEl.textContent = `Error: ${err.code || err.message}`;
+        alert(`Join room failed: ${err.message}`);
       }
-      subscribeToRoom(code);
     }
+
+
+    
 
     async function lockSecret(player) {
       if (!currentRoomId || myRole !== player || !latestRoom) return;
