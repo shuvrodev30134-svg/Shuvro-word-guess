@@ -547,19 +547,20 @@
       }
     }
 
-    async function joinRoom() {
+        async function joinRoom() {
       const infoEl = document.getElementById("roomInfo");
       if (!currentUid) {
         infoEl.textContent = "Auth not ready yet.";
         return;
       }
-      const code = cleanWord(document.getElementById("roomCodeInput").value);
+      const code = cleanWord(document.getElementById("roomCodeInput").value).trim();
       if (!code) return;
       const ref = roomRef(code);
       try {
         const snap = await getDoc(ref);
         if (!snap.exists()) {
-          alert("Room not found.");
+          infoEl.textContent = `Room ${code} not found in Firestore.`;
+          alert(`Room "${code}" not found.`);
           return;
         }
         const data = snap.data();
@@ -580,6 +581,7 @@
         alert(`Join room failed: ${err.message}`);
       }
     }
+
 
 
     
