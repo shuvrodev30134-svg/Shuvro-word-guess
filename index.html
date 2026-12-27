@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Word Duel — Umpire Edition (Firebase Live)</title>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --panel: #141922;
+      --panel-2: #1b2230;
+      --border: #2a3447;
+      --text: #eef2f7;
+      --muted: #9aa6b8;
+      --accent: #22c55e;
+      --warn: #eab308;
+      --danger: #ef4444;
+      --p1: #38bdf8;
+      --p2: #f472b6;
+      --umpire: #a78bfa;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #151c29 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .wrap { width: 100%; max-width: 1120px; display: flex; flex-direction: column; gap: 16px; }
+    header {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.16);
+      color: var(--umpire);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      font-weight: 700;
+    }
+    .badge.live {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { border-color: #4b5d7a; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); color: #05200e; border: none; }
+    .btn.p1 { background: rgba(56, 189, 248, 0.16); color: var(--p1); border-color: rgba(56, 189, 248, 0.4); }
+    .btn.p2 { background: rgba(244, 114, 182, 0.16); color: var(--p2); border-color: rgba(244, 114, 182, 0.4); }
+
+    .room-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .setup-grid, .arena-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card.active-turn { box-shadow: 0 0 0 2px var(--umpire); }
+    .row-flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      min-width: 140px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.98rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .slots-wrap {
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .slots {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .slot {
+      width: 40px;
+      height: 52px;
+      border-bottom: 4px solid #475569;
+      border-radius: 8px 8px 2px 2px;
+      background: rgba(255,255,255,0.02);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+    }
+    .slot .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .slot .letter {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .slot .letter.manual { color: var(--warn); }
+    .slot .pos {
+      position: absolute;
+      top: -14px;
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+    .slot.revealed { border-bottom-color: var(--accent); background: rgba(34, 197, 94, 0.12); }
+
+    .az-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 520px) { .az-grid { grid-template-columns: repeat(7, 1fr); } }
+    .key {
+      padding: 9px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .key.hit { background: rgba(34, 197, 94, 0.22); border-color: var(--accent); color: #86efac; }
+    .key.miss { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; opacity: 0.7; }
+    .key:disabled { cursor: not-allowed; opacity: 0.55; }
+
+    .umpire-box {
+      background: linear-gradient(135deg, rgba(167, 139, 250, 0.14), rgba(20, 25, 34, 0.95));
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .umpire-headline { font-size: 1.05rem; font-weight: 700; color: #ddd6fe; }
+    .log {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.9rem;
+    }
+    .log-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Word Duel <span class="badge live" id="modeBadge">Firebase Live</span></h1>
+        <div class="muted" id="authStatus">Connecting guest session...</div>
+      </div>
+      <div class="row-flex">
+        <span class="badge" id="roleBadge">Role: —</span>
+        <button class="btn" id="resetRoomBtn">Reset Room</button>
+      </div>
+    </header>
+
+    <section class="room-bar">
+      <div class="row-flex">
+        <button class="btn primary" id="createRoomBtn">Create New Room</button>
+        <input type="text" id="roomCodeInput" placeholder="Room Code (e.g. BNJ78)" style="max-width:190px;" />
+        <button class="btn" id="joinRoomBtn">Join Room</button>
+      </div>
+      <div class="muted" id="roomInfo">No room joined yet.</div>
+    </section>
+
+    <section class="setup-grid hidden" id="setupSection">
+      <div class="card" id="setupCard1">
+        <div class="row-flex" style="justify-content:space-between;">
+          <strong style="color:var(--p1)">Player 1 Secret Word</strong>
+          <span class="muted" id="p1LenBadge">0 letters</span>
+        </div>
+        <div class="row-flex">
+          <input type="password" id="p1SecretInput" placeholder="e.g. ASTRONAUT (10)" />
+          <button class="btn p1" id="lockP1Btn">Lock P1</button>
+        </div>
+        <div class="muted" id="p1LockStatus">Not locked yet.</div>
+      </div>
+
+      <div class="card" id="setupCard2">
+        <div class="row-flex" style="justify-content:space-between;">
+          <strong style="color:var(--p2)">Player 2 Secret Word</strong>
+          <span class="muted" id="p2LenBadge">0 letters</span>
+        </div>
+        <div class="row-flex">
+          <input type="password" id="p2SecretInput" placeholder="e.g. UNIVERSE (8)" />
+          <button class="btn p2" id="lockP2Btn">Lock P2</button>
+        </div>
+        <div class="muted" id="p2LockStatus">Not locked yet.</div>
+      </div>
+    </section>
+
+    <section class="umpire-box">
+      <div class="row-flex" style="justify-content:space-between;">
+        <div class="umpire-headline" id="umpireHeadline">Create or join a room to start the live duel.</div>
+        <div class="muted" id="turnIndicator">Turn: —</div>
+      </div>
+      <div class="log" id="umpireLog"></div>
+    </section>
+
+    <section class="arena-grid hidden" id="arenaSection">
+      <div class="card" id="cardP1">
+        <div class="row-flex" style="justify-content:space-between;">
+          <strong style="color:var(--p1)">Player 1 (Hunting P2's Word)</strong>
+          <span class="muted" id="p1TargetInfo">0 slots</span>
+        </div>
+        <div class="slots-wrap">
+          <div class="muted">Tap any slot to place/edit your manual letter note</div>
+          <div class="slots" id="slotsP1"></div>
+        </div>
+        <div class="az-grid" id="azP1"></div>
+        <form class="row-flex" id="solveFormP1">
+          <input type="text" id="solveInputP1" placeholder="Submit full word to WIN..." />
+          <button class="btn primary" type="submit">Submit Word</button>
+        </form>
+      </div>
+
+      <div class="card" id="cardP2">
+        <div class="row-flex" style="justify-content:space-between;">
+          <strong style="color:var(--p2)">Player 2 (Hunting P1's Word)</strong>
+          <span class="muted" id="p2TargetInfo">0 slots</span>
+        </div>
+        <div class="slots-wrap">
+          <div class="muted">Tap any slot to place/edit your manual letter note</div>
+          <div class="slots" id="slotsP2"></div>
+        </div>
+        <div class="az-grid" id="azP2"></div>
+        <form class="row-flex" id="solveFormP2">
+          <input type="text" id="solveInputP2" placeholder="Submit full word to WIN..." />
+          <button class="btn primary" type="submit">Submit Word</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA3ulfWIadTZCMcAIRDRGoe19OMmMuNS5g",
+      authDomain: "shuvro-word-guess.firebaseapp.com",
+      projectId: "shuvro-word-guess",
+      storageBucket: "shuvro-word-guess.firebasestorage.app",
+      messagingSenderId: "34106234014",
+      appId: "1:34106234014:web:d23b05ce7a7eb844a5d78f",
+      measurementId: "G-JP22YYEWYF"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    try { getAnalytics(app); } catch (_) {}
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+    let currentUid = null;
+    let currentRoomId = null;
+    let myRole = null; // 1 or 2
+    let unsubscribeRoom = null;
+    let latestRoom = null;
+
+    function ordinal(n) {
+      if (n === 1) return "1st";
+      if (n === 2) return "2nd";
+      if (n === 3) return "3rd";
+      return n + "th";
+    }
+    function cleanWord(val) {
+      return (val || "").toUpperCase().replace(/[^A-Z]/g, "");
+    }
+    function makeCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function roomRef(code) {
+      return doc(db, "wordDuelRooms", code);
+    }
+
+    function renderLogs(logs = []) {
+      const logEl = document.getElementById("umpireLog");
+      logEl.innerHTML = "";
+      [...logs].reverse().forEach(entry => {
+        const div = document.createElement("div");
+        div.className = "log-item";
+        div.innerHTML = `<span style="color:var(--umpire);font-weight:700;">Umpire:</span> ${entry}`;
+        logEl.appendChild(div);
+      });
+    }
+
+    function renderSlots(hunter, room) {
+      const container = document.getElementById(`slotsP${hunter}`);
+      const targetLen = hunter === 1 ? (room.p2Len || 0) : (room.p1Len || 0);
+      document.getElementById(`p${hunter}TargetInfo`).textContent = `${targetLen} slots`;
+      container.innerHTML = "";
+
+      const confirmedArr = room.confirmedSlots?.[hunter] || [];
+      const manualArr = room.manualSlots?.[hunter] || [];
+
+      for (let i = 0; i < targetLen; i++) {
+        const confirmed = confirmedArr[i] || "";
+        const manual = manualArr[i] || "";
+        const slot = document.createElement("div");
+        slot.className = "slot" + (confirmed ? " revealed" : "");
+
+        const pos = document.createElement("span");
+        pos.className = "pos";
+        pos.textContent = i + 1;
+        slot.appendChild(pos);
+
+        if (confirmed) {
+          const l = document.createElement("span");
+          l.className = "letter";
+          l.textContent = confirmed;
+          slot.appendChild(l);
+        } else if (manual) {
+          const l = document.createElement("span");
+          l.className = "letter manual";
+          l.textContent = manual;
+          slot.appendChild(l);
+        } else {
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          slot.appendChild(dot);
+        }
+
+        slot.addEventListener("click", async () => {
+          if (confirmed || room.winner || myRole !== hunter || !currentRoomId) return;
+          const pick = prompt(`Place letter at position ${i + 1} (blank to clear):`);
+          if (pick === null) return;
+          const ch = cleanWord(pick).slice(0, 1);
+          const nextManual = Array.from({ length: targetLen }, (_, idx) => manualArr[idx] || "");
+          nextManual[i] = ch;
+          await updateDoc(roomRef(currentRoomId), {
+            [`manualSlots.${hunter}`]: nextManual
+          });
+        });
+
+        container.appendChild(slot);
+      }
+    }
+
+    function renderAZ(hunter, room) {
+      const grid = document.getElementById(`azP${hunter}`);
+      grid.innerHTML = "";
+      const asked = room.asked?.[hunter] || {};
+      const canPlay = !room.winner && myRole === hunter && room.turn === hunter;
+
+      ALPHABET.forEach(ch => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "key";
+        btn.textContent = ch;
+
+        if (Object.prototype.hasOwnProperty.call(asked, ch)) {
+          btn.classList.add((asked[ch] || []).length > 0 ? "hit" : "miss");
+          btn.disabled = true;
+        } else if (!canPlay) {
+          btn.disabled = true;
+        }
+
+        btn.addEventListener("click", () => handleAskLetter(hunter, ch));
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderRoom(room) {
+      latestRoom = room;
+      const p1Uid = room.players?.[1] || null;
+      const p2Uid = room.players?.[2] || null;
+
+      if (currentUid && p1Uid === currentUid) myRole = 1;
+      else if (currentUid && p2Uid === currentUid) myRole = 2;
+      else myRole = null;
+
+      document.getElementById("roleBadge").textContent =
+        myRole ? `Role: Player ${myRole}` : "Role: Spectator";
+      document.getElementById("roomInfo").textContent =
+        `Room: ${currentRoomId} • P1: ${p1Uid ? "Joined" : "Open"} • P2: ${p2Uid ? "Joined" : "Open"}`;
+
+      const p1Locked = Boolean(room.locked?.[1]);
+      const p2Locked = Boolean(room.locked?.[2]);
+
+      document.getElementById("p1LenBadge").textContent = `${room.p1Len || 0} letters`;
+      document.getElementById("p2LenBadge").textContent = `${room.p2Len || 0} letters`;
+      document.getElementById("p1LockStatus").textContent = p1Locked
+        ? (myRole === 1 ? `Locked: ${room.secrets?.[1] || ""} (${room.p1Len} letters)` : `Locked (${room.p1Len} letters hidden)`)
+        : "Not locked yet.";
+      document.getElementById("p2LockStatus").textContent = p2Locked
+        ? (myRole === 2 ? `Locked: ${room.secrets?.[2] || ""} (${room.p2Len} letters)` : `Locked (${room.p2Len} letters hidden)`)
+        : "Not locked yet.";
+
+      document.getElementById("lockP1Btn").disabled = myRole !== 1 || p1Locked;
+      document.getElementById("lockP2Btn").disabled = myRole !== 2 || p2Locked;
+      document.getElementById("p1SecretInput").disabled = myRole !== 1 || p1Locked;
+      document.getElementById("p2SecretInput").disabled = myRole !== 2 || p2Locked;
+
+      const bothLocked = p1Locked && p2Locked;
+      document.getElementById("setupSection").classList.toggle("hidden", bothLocked);
+      document.getElementById("arenaSection").classList.toggle("hidden", !bothLocked);
+
+      document.getElementById("turnIndicator").textContent =
+        room.winner ? `Winner: Player ${room.winner}` : `Turn: Player ${room.turn || 1}`;
+      document.getElementById("cardP1").classList.toggle("active-turn", room.turn === 1 && !room.winner);
+      document.getElementById("cardP2").classList.toggle("active-turn", room.turn === 2 && !room.winner);
+
+      if (room.winner) {
+        document.getElementById("umpireHeadline").innerHTML =
+          `🏆 <span style="color:var(--accent)">Player ${room.winner} WINS!</span> Cracked <strong>${room.winningWord || ""}</strong>.`;
+      } else if (bothLocked) {
+        document.getElementById("umpireHeadline").textContent =
+          `Duel Live! P1 hunts ${room.p2Len} letters • P2 hunts ${room.p1Len} letters.`;
+      } else {
+        document.getElementById("umpireHeadline").textContent =
+          "Waiting for both players to join and lock their secret words.";
+      }
+
+      document.getElementById("solveInputP1").disabled = Boolean(room.winner) || myRole !== 1;
+      document.getElementById("solveInputP2").disabled = Boolean(room.winner) || myRole !== 2;
+
+      renderLogs(room.logs || []);
+      if (bothLocked) {
+        renderSlots(1, room);
+        renderSlots(2, room);
+        renderAZ(1, room);
+        renderAZ(2, room);
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (unsubscribeRoom) unsubscribeRoom();
+      currentRoomId = code;
+      document.getElementById("roomCodeInput").value = code;
+      unsubscribeRoom = onSnapshot(roomRef(code), snap => {
+        if (!snap.exists()) return;
+        renderRoom(snap.data());
+      });
+    }
+
+    async function createRoom() {
+      if (!currentUid) return;
+      const code = makeCode();
+      const initial = {
+        createdAt: serverTimestamp(),
+        players: { 1: currentUid, 2: null },
+        secrets: { 1: "", 2: "" },
+        locked: { 1: false, 2: false },
+        p1Len: 0,
+        p2Len: 0,
+        turn: 1,
+        winner: null,
+        winningWord: "",
+        asked: { 1: {}, 2: {} },
+        confirmedSlots: { 1: [], 2: [] },
+        manualSlots: { 1: [], 2: [] },
+        logs: [`Room <strong>${code}</strong> created by Player 1.`]
+      };
+      await setDoc(roomRef(code), initial);
+      subscribeToRoom(code);
+    }
+
+    async function joinRoom() {
+      if (!currentUid) return;
+      const code = cleanWord(document.getElementById("roomCodeInput").value);
+      if (!code) return;
+      const ref = roomRef(code);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        alert("Room not found.");
+        return;
+      }
+      const data = snap.data();
+      const p1 = data.players?.[1];
+      const p2 = data.players?.[2];
+      if (p1 !== currentUid && p2 !== currentUid) {
+        if (!p2) {
+          const logs = [...(data.logs || []), "Player 2 joined the room."];
+          await updateDoc(ref, { "players.2": currentUid, logs });
+        } else {
+          alert("Room already has 2 players.");
+        }
+      }
+      subscribeToRoom(code);
+    }
+
+    async function lockSecret(player) {
+      if (!currentRoomId || myRole !== player || !latestRoom) return;
+      const input = document.getElementById(`p${player}SecretInput`);
+      const word = cleanWord(input.value);
+      if (word.length < 2) {
+        alert("Enter at least 2 letters (A-Z).");
+        return;
+      }
+      input.value = "";
+      const logs = [...(latestRoom.logs || []), `Player ${player} locked a <strong>${word.length}-letter</strong> secret word.`];
+      const updates = {
+        [`secrets.${player}`]: word,
+        [`locked.${player}`]: true,
+        [`p${player}Len`]: word.length,
+        logs
+      };
+
+      const otherLocked = player === 1 ? latestRoom.locked?.[2] : latestRoom.locked?.[1];
+      if (otherLocked) {
+        const p1Len = player === 1 ? word.length : latestRoom.p1Len;
+        const p2Len = player === 2 ? word.length : latestRoom.p2Len;
+        updates["confirmedSlots.1"] = Array(p2Len).fill("");
+        updates["manualSlots.1"] = Array(p2Len).fill("");
+        updates["confirmedSlots.2"] = Array(p1Len).fill("");
+        updates["manualSlots.2"] = Array(p1Len).fill("");
+      }
+
+      await updateDoc(roomRef(currentRoomId), updates);
+    }
+
+    async function handleAskLetter(hunter, letter) {
+      if (!currentRoomId || !latestRoom || myRole !== hunter || latestRoom.turn !== hunter || latestRoom.winner) return;
+      const target = hunter === 1 ? (latestRoom.secrets?.[2] || "") : (latestRoom.secrets?.[1] || "");
+      const positions = [];
+      for (let i = 0; i < target.length; i++) {
+        if (target[i] === letter) positions.push(i + 1);
+      }
+
+      const askedForHunter = { ...(latestRoom.asked?.[hunter] || {}), [letter]: positions };
+      const confirmedForHunter = [...(latestRoom.confirmedSlots?.[hunter] || [])];
+      positions.forEach(pos => { confirmedForHunter[pos - 1] = letter; });
+
+      const msg = positions.length > 0
+        ? `Player ${hunter} asked <strong>${letter}</strong> → YES, at <strong>${positions.map(ordinal).join(", ")}</strong>!`
+        : `Player ${hunter} asked <strong>${letter}</strong> → NO, not in opponent's word.`;
+
+      const logs = [...(latestRoom.logs || []), msg];
+      await updateDoc(roomRef(currentRoomId), {
+        [`asked.${hunter}`]: askedForHunter,
+        [`confirmedSlots.${hunter}`]: confirmedForHunter,
+        turn: hunter === 1 ? 2 : 1,
+        logs
+      });
+    }
+
+    async function handleSubmitWord(hunter, guess) {
+      if (!currentRoomId || !latestRoom || myRole !== hunter || latestRoom.winner) return;
+      const clean = cleanWord(guess);
+      if (!clean) return;
+      const target = hunter === 1 ? (latestRoom.secrets?.[2] || "") : (latestRoom.secrets?.[1] || "");
+      const logs = [...(latestRoom.logs || [])];
+
+      if (clean === target) {
+        logs.push(`<strong>Player ${hunter}</strong> submitted <strong>${clean}</strong> — EXACT MATCH! Victory!`);
+        await updateDoc(roomRef(currentRoomId), {
+          winner: hunter,
+          winningWord: target,
+          [`confirmedSlots.${hunter}`]: target.split(""),
+          logs
+        });
+      } else {
+        logs.push(`<strong>Player ${hunter}</strong> tried <strong>${clean}</strong> — Not a match. Turn passes.`);
+        await updateDoc(roomRef(currentRoomId), {
+          turn: hunter === 1 ? 2 : 1,
+          logs
+        });
+      }
+    }
+
+    async function resetRoom() {
+      if (!currentRoomId || !latestRoom) return;
+      await updateDoc(roomRef(currentRoomId), {
+        secrets: { 1: "", 2: "" },
+        locked: { 1: false, 2: false },
+        p1Len: 0,
+        p2Len: 0,
+        turn: 1,
+        winner: null,
+        winningWord: "",
+        asked: { 1: {}, 2: {} },
+        confirmedSlots: { 1: [], 2: [] },
+        manualSlots: { 1: [], 2: [] },
+        logs: [`Room <strong>${currentRoomId}</strong> reset for a new duel.`]
+      });
+    }
+
+    document.getElementById("createRoomBtn").addEventListener("click", createRoom);
+    document.getElementById("joinRoomBtn").addEventListener("click", joinRoom);
+    document.getElementById("resetRoomBtn").addEventListener("click", resetRoom);
+    document.getElementById("lockP1Btn").addEventListener("click", () => lockSecret(1));
+    document.getElementById("lockP2Btn").addEventListener("click", () => lockSecret(2));
+
+    document.getElementById("solveFormP1").addEventListener("submit", e => {
+      e.preventDefault();
+      const el = document.getElementById("solveInputP1");
+      handleSubmitWord(1, el.value);
+      el.value = "";
+    });
+    document.getElementById("solveFormP2").addEventListener("submit", e => {
+      e.preventDefault();
+      const el = document.getElementById("solveInputP2");
+      handleSubmitWord(2, el.value);
+      el.value = "";
+    });
+
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        currentUid = user.uid;
+        document.getElementById("authStatus").textContent = `Guest UID: ${user.uid.slice(0, 8)}...`;
+      }
+    });
+    signInAnonymously(auth).catch(err => {
+      document.getElementById("authStatus").textContent = `Auth error: ${err.message}`;
+    });
+  </script>
+</body>
+</html>
