@@ -333,6 +333,7 @@
     let myRole = null; // 1 or 2
     let unsubscribeRoom = null;
     let latestRoom = null;
+    const secretVisible = { 1: false, 2: false };
 
     function ordinal(n) {
       if (n === 1) return "1st";
@@ -357,11 +358,18 @@
       return doc(db, "wordDuelRooms", code);
     }
 
-    function setSecretVisibility(player, show) {
+    function applySecretVisibility(player) {
       const input = document.getElementById(`p${player}SecretInput`);
       const btn = document.getElementById(`toggleP${player}SecretBtn`);
+      const isLocked = Boolean(latestRoom?.locked?.[player]);
+      const show = Boolean(secretVisible[player]) && !isLocked && myRole === player;
       input.type = show ? "text" : "password";
       btn.textContent = show ? "Hide" : "Show";
+    }
+
+    function setSecretVisibility(player, show) {
+      secretVisible[player] = Boolean(show);
+      applySecretVisibility(player);
     }
 
     function renderLogs(logs = []) {
@@ -468,6 +476,9 @@
       const p1Locked = Boolean(room.locked?.[1]);
       const p2Locked = Boolean(room.locked?.[2]);
 
+      if (p1Locked) secretVisible[1] = false;
+      if (p2Locked) secretVisible[2] = false;
+
       document.getElementById("p1LenBadge").textContent = `${room.p1Len || 0} letters`;
       document.getElementById("p2LenBadge").textContent = `${room.p2Len || 0} letters`;
       document.getElementById("p1LockStatus").textContent = p1Locked
@@ -477,15 +488,15 @@
         ? (myRole === 2 ? `Locked: ${room.secrets?.[2] || ""} (${room.p2Len} letters)` : `Locked (${room.p2Len} letters hidden)`)
         : "Not locked yet.";
 
-      if (p1Locked) setSecretVisibility(1, false);
-      if (p2Locked) setSecretVisibility(2, false);
-
       document.getElementById("lockP1Btn").disabled = myRole !== 1 || p1Locked;
       document.getElementById("lockP2Btn").disabled = myRole !== 2 || p2Locked;
       document.getElementById("p1SecretInput").disabled = myRole !== 1 || p1Locked;
       document.getElementById("p2SecretInput").disabled = myRole !== 2 || p2Locked;
       document.getElementById("toggleP1SecretBtn").disabled = myRole !== 1 || p1Locked;
       document.getElementById("toggleP2SecretBtn").disabled = myRole !== 2 || p2Locked;
+
+      applySecretVisibility(1);
+      applySecretVisibility(2);
 
       const bothLocked = p1Locked && p2Locked;
       document.getElementById("setupSection").classList.toggle("hidden", bothLocked);
@@ -700,12 +711,12 @@
     document.getElementById("joinRoomBtn").addEventListener("click", joinRoom);
     document.getElementById("resetRoomBtn").addEventListener("click", resetRoom);
     document.getElementById("toggleP1SecretBtn").addEventListener("click", () => {
-      const isHidden = document.getElementById("p1SecretInput").type === "password";
-      setSecretVisibility(1, isHidden);
+      if (myRole !== 1 || latestRoom?.locked?.[1]) return;
+      setSecretVisibility(1, !secretVisible[1]);
     });
     document.getElementById("toggleP2SecretBtn").addEventListener("click", () => {
-      const isHidden = document.getElementById("p2SecretInput").type === "password";
-      setSecretVisibility(2, isHidden);
+      if (myRole !== 2 || latestRoom?.locked?.[2]) return;
+      setSecretVisibility(2, !secretVisible[2]);
     });
     document.getElementById("lockP1Btn").addEventListener("click", () => lockSecret(1));
     document.getElementById("lockP2Btn").addEventListener("click", () => lockSecret(2));
